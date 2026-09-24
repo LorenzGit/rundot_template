@@ -747,6 +747,14 @@ expect(
     "save writes must remain serialized and coalesced",
 );
 expect(
+    saveSystem.includes('remoteState !== "verified"') && !/if \(!remote\.ok\) return "defaults"/.test(saveSystem),
+    "a failed RUN storage read must block cloud writes, never load defaults that a flush can write",
+);
+expect(
+    !/Promise\.all\(\[\s*initSdk\(\)[\s\S]{0,800}saveSystem\.load\(\)/.test(main),
+    "the save must load after initSdk(), not in parallel with the host handshake",
+);
+expect(
     runSdk.includes("legacyIds") &&
         runtimeServices.includes('const RETURN_REMINDER_ID = "rundot-template-return-reminder"') &&
         runtimeServices.includes('const LEGACY_RETURN_REMINDER_ID = "template-pixi-return-reminder"'),

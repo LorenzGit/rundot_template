@@ -136,25 +136,23 @@ async function boot() {
     // Keep HTML #boot-cover up for the entire load gate — never lift mid-boot
     // (that flashed an empty WebView / native media placeholder).
 
-    // 2. SDK + save under the loader (parallel). Fixed early ticks so the bar
-    //    moves during the slowest cold-start stage instead of sitting at zero.
+    // 2. SDK, then save, under the loader. The save must load after the
+    //    handshake: before it, the host looks absent and load() would read
+    //    localStorage while later writes go to the player's cloud save.
     setBootProgress(0.05);
-    await Promise.all([
-        initSdk().then(() => {
-            // The transport exists now — flush everything boot recorded before
-            // this point, then keep going in real time.
-            analytics.markTransportReady();
-            analytics.funnelStep("load", 2, { host: getRunCapabilities().host });
-            applyRunSafeArea();
-        }),
-        saveSystem.load().then(() => {
-            document.documentElement.dataset.reducedMotion = String(store.get().reducedMotion);
-            document.documentElement.dataset.quality = store.get().quality;
-            restoreLocale();
-            audioManager.bind();
-            analytics.funnelStep("load", 3);
-        }),
-    ]);
+    await initSdk();
+    // The transport exists now — flush everything boot recorded before
+    // this point, then keep going in real time.
+    analytics.markTransportReady();
+    analytics.funnelStep("load", 2, { host: getRunCapabilities().host });
+    applyRunSafeArea();
+    setBootProgress(0.1);
+    await saveSystem.load();
+    document.documentElement.dataset.reducedMotion = String(store.get().reducedMotion);
+    document.documentElement.dataset.quality = store.get().quality;
+    restoreLocale();
+    audioManager.bind();
+    analytics.funnelStep("load", 3);
     setBootProgress(0.15);
 
     // 3. Main-menu assets only (see src/assets/manifest.ts critical bundle).
